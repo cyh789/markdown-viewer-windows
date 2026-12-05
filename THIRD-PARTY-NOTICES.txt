@@ -1,0 +1,10 @@
+Markdown Viewer includes the following third-party software:
+
+Markdig 1.3.2 — BSD-2-Clause
+https://github.com/xoofx/markdig
+Full license: licenses/Markdig.txt
+
+.NET / Windows Desktop Runtime — MIT and associated third-party notices
+https://github.com/dotnet/runtime
+https://github.com/dotnet/wpf
+Full licenses and notices are distributed in licenses/.
