@@ -19,11 +19,15 @@ internal sealed record HeadingEntry(string Text, int Level, string Id, Paragraph
 {
     public Thickness Indent => new((Level - 1) * 12, 0, 0, 0);
 }
-internal sealed record RenderedDocument(FlowDocument Document, IReadOnlyList<HeadingEntry> Headings);
+internal sealed record RenderedDocument(FlowDocument Document, IReadOnlyList<HeadingEntry> Headings)
+{
+    public IReadOnlyList<MermaidBlock> MermaidBlocks { get; init; } = [];
+}
 
 internal sealed class MarkdownRenderer(LoadedDocument source, Action<string> navigate)
 {
     private readonly List<HeadingEntry> headings = [];
+    private readonly List<MermaidBlock> mermaidBlocks = [];
 
     public RenderedDocument Render()
     {
@@ -36,7 +40,7 @@ internal sealed class MarkdownRenderer(LoadedDocument source, Action<string> nav
         document.SetResourceReference(TextElement.ForegroundProperty, "Ink");
         foreach (var block in Blocks(source.Syntax)) document.Blocks.Add(block);
         if (document.Blocks.Count == 0) document.Blocks.Add(new Paragraph(new Run("빈 문서입니다.")));
-        return new(document, headings);
+        return new(document, headings) { MermaidBlocks = mermaidBlocks };
     }
 
     private IEnumerable<WpfBlock> Blocks(ContainerBlock container)
@@ -92,6 +96,11 @@ internal sealed class MarkdownRenderer(LoadedDocument source, Action<string> nav
                     var rule = new Paragraph { BorderThickness = new Thickness(0, 0, 0, 1), Margin = new Thickness(0, 14, 0, 18), FontSize = 1, LineHeight = 1 };
                     rule.SetResourceReference(WpfBlock.BorderBrushProperty, "Line");
                     yield return rule;
+                    break;
+                case FencedCodeBlock mermaidCode when string.Equals(mermaidCode.Info?.Trim(), "mermaid", StringComparison.OrdinalIgnoreCase):
+                    var diagram = new MermaidBlock(mermaidCode.Lines.ToString());
+                    mermaidBlocks.Add(diagram);
+                    yield return new BlockUIContainer(diagram.Panel) { Margin = new Thickness(0, 8, 0, 16) };
                     break;
                 case CodeBlock code:
                     var codeSection = new Section { Padding = new Thickness(16, 12, 16, 12), Margin = new Thickness(0, 8, 0, 16) };
@@ -153,13 +162,17 @@ internal sealed class MarkdownRenderer(LoadedDocument source, Action<string> nav
                     var hyperlink = new Hyperlink { Cursor = System.Windows.Input.Cursors.Hand, ToolTip = link.Url };
                     hyperlink.SetResourceReference(TextElement.ForegroundProperty, "Accent");
                     Append(hyperlink.Inlines, link);
-                    hyperlink.Click += (_, _) => navigate(link.Url ?? "");
+                    var linkUrl = link.Url ?? "";
+                    var followLink = navigate;
+                    hyperlink.Click += (_, _) => followLink(linkUrl);
                     target.Add(hyperlink);
                     break;
                 case AutolinkInline autoLink:
                     var auto = new Hyperlink(new Run(autoLink.Url)) { ToolTip = autoLink.Url };
                     auto.SetResourceReference(TextElement.ForegroundProperty, "Accent");
-                    auto.Click += (_, _) => navigate(autoLink.IsEmail ? "mailto:" + autoLink.Url : autoLink.Url);
+                    var autoUrl = autoLink.IsEmail ? "mailto:" + autoLink.Url : autoLink.Url;
+                    var followAuto = navigate;
+                    auto.Click += (_, _) => followAuto(autoUrl);
                     target.Add(auto);
                     break;
                 case TaskList task:
@@ -184,11 +197,23 @@ internal sealed class MarkdownRenderer(LoadedDocument source, Action<string> nav
         {
             try
             {
+                // Choose the longest dimension to prevent very tall/wide images from
+                // bypassing the thumbnail limit. Avoid huge decoded source frames.
+                int width, height;
+                using (var metadata = File.OpenRead(resolved.Value))
+                {
+                    var decoder = BitmapDecoder.Create(metadata, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+                    width = decoder.Frames[0].PixelWidth;
+                    height = decoder.Frames[0].PixelHeight;
+                }
+                if (width <= 0 || height <= 0 || (long)width * height > 100_000_000)
+                    throw new FileFormatException("이미지 크기 제한을 초과했습니다.");
                 using var stream = File.OpenRead(resolved.Value);
                 var bitmap = new BitmapImage();
                 bitmap.BeginInit();
                 bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                bitmap.DecodePixelWidth = 1200;
+                if (width >= height && width > 1200) bitmap.DecodePixelWidth = 1200;
+                else if (height > 1200) bitmap.DecodePixelHeight = 1200;
                 bitmap.StreamSource = stream;
                 bitmap.EndInit();
                 bitmap.Freeze();
@@ -196,7 +221,7 @@ internal sealed class MarkdownRenderer(LoadedDocument source, Action<string> nav
                 System.Windows.Automation.AutomationProperties.SetName(image, caption);
                 return new InlineUIContainer(image);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException or System.Runtime.InteropServices.COMException or ArgumentException or FileFormatException) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException or System.Runtime.InteropServices.COMException or ArgumentException or FileFormatException or IndexOutOfRangeException) { }
         }
         var fallback = new Run($"[이미지: {(string.IsNullOrWhiteSpace(caption) ? link.Url : caption)} — 표시할 수 없음]");
         fallback.SetResourceReference(TextElement.ForegroundProperty, "Muted");

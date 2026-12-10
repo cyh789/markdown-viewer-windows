@@ -10,11 +10,12 @@ public partial class App : Application
     {
         base.OnStartup(e);
         if (IsTestMode) return;
-        Theme.Apply(false);
+        ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose;
+        Theme.Apply(Theme.IsSystemDark());
         var window = new MainWindow();
         MainWindow = window;
         window.Show();
         if (e.Args.Length > 0)
-            await window.OpenFileAsync(e.Args[0]);
+            await window.OpenFilesAsync(e.Args);
     }
 }

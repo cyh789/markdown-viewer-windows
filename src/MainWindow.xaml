@@ -3,7 +3,7 @@
         FontFamily="Segoe UI, Malgun Gothic" FontSize="13" Background="{DynamicResource Page}" Foreground="{DynamicResource Ink}"
         AllowDrop="True" PreviewDragOver="OnDragOver" PreviewDrop="OnDrop" PreviewKeyDown="OnKeyDown">
   <Grid>
-    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Border Grid.Row="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="22,15">
       <DockPanel>
         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
@@ -18,11 +18,19 @@
           <Button AutomationProperties.AutomationId="ZoomOut" Content="A−" Click="OnZoomOut" ToolTip="글자 작게"/>
           <TextBlock x:Name="ZoomLabel" Text="100%" Width="43" VerticalAlignment="Center" TextAlignment="Center" Foreground="{DynamicResource Muted}"/>
           <Button AutomationProperties.AutomationId="ZoomIn" Content="A+" Click="OnZoomIn" ToolTip="글자 크게" Margin="6,0,10,0"/>
-          <Button x:Name="ThemeButton" AutomationProperties.AutomationId="Theme" Content="어두운 테마" Click="OnTheme" Margin="0"/>
+          <Button x:Name="ThemeButton" AutomationProperties.AutomationId="Theme" Content="시스템 테마 ▾" Click="OnTheme" Margin="0" ToolTip="테마 선택 (시스템/밝은/어두운)">
+            <Button.ContextMenu>
+              <ContextMenu Placement="Bottom">
+                <MenuItem Header="시스템 테마" Tag="System" IsCheckable="True" IsChecked="True" Click="OnThemeModeSelected"/>
+                <MenuItem Header="밝은 테마" Tag="Light" IsCheckable="True" Click="OnThemeModeSelected"/>
+                <MenuItem Header="어두운 테마" Tag="Dark" IsCheckable="True" Click="OnThemeModeSelected"/>
+              </ContextMenu>
+            </Button.ContextMenu>
+          </Button>
         </StackPanel>
       </DockPanel>
     </Border>
-    <Border x:Name="SearchBar" Grid.Row="1" Visibility="Collapsed" Padding="22,10" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+    <Border x:Name="SearchBar" Grid.Row="2" Visibility="Collapsed" Padding="22,10" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
       <DockPanel>
         <TextBlock Text="문서 내 검색" VerticalAlignment="Center" Margin="0,0,14,0"/>
         <TextBox x:Name="SearchBox" AutomationProperties.AutomationId="SearchText" Width="300" TextChanged="OnSearchChanged" KeyDown="OnSearchKeyDown"/>
@@ -32,31 +40,75 @@
         <Button Content="닫기" Click="OnCloseSearch" HorizontalAlignment="Right"/>
       </DockPanel>
     </Border>
-    <Border x:Name="ErrorBar" Grid.Row="2" Visibility="Collapsed" Background="{DynamicResource Surface}" Padding="22,10" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+    <Border x:Name="ErrorBar" Grid.Row="3" Visibility="Collapsed" Background="{DynamicResource Surface}" Padding="22,10" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
       <TextBlock x:Name="ErrorText" AutomationProperties.AutomationId="ErrorMessage" Foreground="{DynamicResource Error}" TextWrapping="Wrap"/>
     </Border>
-    <Grid Grid.Row="3">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-      <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="16,24,14,12">
+    <Border Grid.Row="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="10,5">
+      <DockPanel LastChildFill="True">
+        <Button x:Name="OutlineToggleButton" DockPanel.Dock="Right" VerticalAlignment="Top" Content="목차 숨기기" Click="OnToggleOutline" ToolTip="왼쪽 목차 접기/펼치기 (Ctrl+B)" Padding="9,4" Margin="5,0,0,0"/>
+        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="+" Click="OnOpen" ToolTip="새 탭에서 파일 열기 (Ctrl+O)" Margin="5,0,0,0" Padding="9,4"/>
+        <ListBox x:Name="Tabs" AutomationProperties.AutomationId="DocumentTabs" SelectionMode="Single" SelectionChanged="OnTabSelectionChanged" MaxHeight="160" ScrollViewer.CanContentScroll="False" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Ink}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
+          <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+              <Setter Property="Padding" Value="8,3"/><Setter Property="Margin" Value="0,0,4,4"/>
+            </Style>
+          </ListBox.ItemContainerStyle>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal" ToolTip="{Binding Path}">
+                <StackPanel.ContextMenu>
+                  <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                    <MenuItem Header="파일 위치 열기" Tag="{Binding}" Click="OnOpenFileLocation"/>
+                  </ContextMenu>
+                </StackPanel.ContextMenu>
+                <TextBlock Text="{Binding Title}" MaxWidth="190" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                <Button Content="×" Tag="{Binding}" Click="OnCloseTab" ToolTip="탭 닫기 (Ctrl+W)" Padding="5,1" Margin="0"/>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+    <Grid Grid.Row="4">
+      <Grid.ColumnDefinitions><ColumnDefinition x:Name="OutlineColumn" Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <Border x:Name="OutlinePanel" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="16,24,14,12">
         <DockPanel>
           <StackPanel DockPanel.Dock="Top" Margin="8,0,0,18"><TextBlock Text="문서 목차" FontWeight="SemiBold"/><TextBlock x:Name="OutlineCount" Text="0개의 제목" Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,6,0,0"/></StackPanel>
           <TextBlock DockPanel.Dock="Bottom" Text="읽기 전용 · 원본은 그대로" Foreground="{DynamicResource Muted}" FontSize="11" Margin="8,12,0,0"/>
-          <ListBox x:Name="Outline" AutomationProperties.AutomationId="Outline" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource Ink}" SelectionChanged="OnHeadingSelected" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-            <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Text}" Margin="{Binding Indent}" TextWrapping="Wrap"/></DataTemplate></ListBox.ItemTemplate>
-          </ListBox>
+          <TreeView x:Name="Outline" AutomationProperties.AutomationId="Outline" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource Ink}" SelectedItemChanged="OnHeadingSelected" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling">
+            <TreeView.Resources>
+              <Style TargetType="TreeViewItem">
+                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+                <Setter Property="Padding" Value="3,5"/>
+              </Style>
+            </TreeView.Resources>
+            <TreeView.ItemTemplate>
+              <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="172" ToolTip="{Binding Text}"/>
+              </HierarchicalDataTemplate>
+            </TreeView.ItemTemplate>
+          </TreeView>
         </DockPanel>
       </Border>
       <Grid Grid.Column="1">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <Border Padding="36,18,26,14" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-          <StackPanel><TextBlock x:Name="FileTitle" Text="시작하기" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis"/>
-            <TextBlock x:Name="FilePathText" Text="로컬 Markdown 파일을 열어 보세요." Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/></StackPanel>
+          <DockPanel LastChildFill="True">
+            <Button x:Name="FileLocationButton" DockPanel.Dock="Right" Content="파일 위치 열기" Click="OnOpenFileLocation" AutomationProperties.AutomationId="OpenFileLocation" IsEnabled="False" VerticalAlignment="Center" Margin="12,0,0,0" Padding="10,5" ToolTip="탐색기에서 현재 문서 선택"/>
+            <StackPanel>
+              <TextBlock x:Name="FileTitle" Text="시작하기" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="FilePathText" Text="로컬 Markdown 파일을 열어 보세요." Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,5,0,0" TextTrimming="CharacterEllipsis" MouseLeftButtonUp="OnFilePathClick"/>
+            </StackPanel>
+          </DockPanel>
         </Border>
         <FlowDocumentScrollViewer x:Name="Reader" AutomationProperties.AutomationId="Document" Grid.Row="1" IsSelectionEnabled="True" IsToolBarVisible="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Zoom="100" MinZoom="70" MaxZoom="180" Background="{DynamicResource Page}"/>
       </Grid>
     </Grid>
-    <Border Grid.Row="4" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="22,9">
-      <DockPanel><TextBlock x:Name="StatusText" AutomationProperties.AutomationId="Status" Text="준비됨" Foreground="{DynamicResource Muted}" FontSize="11"/><TextBlock Text="Ctrl+O  열기     Ctrl+F  검색     F5  새로고침" HorizontalAlignment="Right" Foreground="{DynamicResource Muted}" FontSize="11"/></DockPanel>
+    <Border Grid.Row="5" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="22,9">
+      <DockPanel><TextBlock x:Name="StatusText" AutomationProperties.AutomationId="Status" Text="준비됨" Foreground="{DynamicResource Muted}" FontSize="11"/><TextBlock Text="Ctrl+O 열기   Ctrl+W 탭 닫기   Ctrl+Tab 전환   Ctrl+B 목차   F5 새로고침" HorizontalAlignment="Right" Foreground="{DynamicResource Muted}" FontSize="11"/></DockPanel>
     </Border>
   </Grid>
 </Window>

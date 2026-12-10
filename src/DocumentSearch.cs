@@ -33,22 +33,42 @@ internal sealed class DocumentSearch
         }
         text = buffer.ToString();
     }
-    public List<TextRange> Find(string query)
+    // Keep only integer match offsets in the UI. Construct a TextRange only on demand.
+    public List<int> FindOffsets(string query)
     {
-        var matches = new List<TextRange>();
+        var matches = new List<int>();
         if (string.IsNullOrWhiteSpace(query)) return matches;
         for (int offset = 0; offset <= text.Length - query.Length;)
         {
             int found = text.IndexOf(query, offset, StringComparison.OrdinalIgnoreCase);
             if (found < 0) break;
-            var start = At(found);
-            var end = At(found + query.Length - 1)?.GetPositionAtOffset(1);
-            if (start is not null && end is not null) matches.Add(new(start, end));
+            if (SegmentIndex(found) >= 0 && SegmentIndex(found + query.Length - 1) >= 0) matches.Add(found);
             offset = found + Math.Max(query.Length, 1);
         }
         return matches;
     }
+
+    public TextRange? RangeAt(int offset, int length)
+    {
+        if (offset < 0 || length <= 0 || offset > text.Length - length) return null;
+        var start = At(offset);
+        var end = At(offset + length - 1)?.GetPositionAtOffset(1);
+        return start is not null && end is not null ? new(start, end) : null;
+    }
+
+    // Preserve the existing test-facing API.
+    public List<TextRange> Find(string query) =>
+        FindOffsets(query).Select(offset => RangeAt(offset, query.Length)).OfType<TextRange>().ToList();
+
     private TextPointer? At(int index)
+    {
+        int position = SegmentIndex(index);
+        if (position < 0) return null;
+        var segment = segments[position];
+        return segment.Start.GetPositionAtOffset(index - segment.Offset);
+    }
+
+    private int SegmentIndex(int index)
     {
         int low = 0, high = segments.Count - 1;
         while (low <= high)
@@ -57,8 +77,8 @@ internal sealed class DocumentSearch
             var segment = segments[middle];
             if (index < segment.Offset) high = middle - 1;
             else if (index >= segment.Offset + segment.Length) low = middle + 1;
-            else return segment.Start.GetPositionAtOffset(index - segment.Offset);
+            else return middle;
         }
-        return null;
+        return -1;
     }
 }

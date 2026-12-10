@@ -12,7 +12,9 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="mermaid-worker.cjs" LogicalName="MarkdownViewer.mermaid-worker.cjs" />
     <PackageReference Include="Markdig" Version="1.3.2" />
     <InternalsVisibleTo Include="MarkdownViewer.Tests" />
+    <InternalsVisibleTo Include="MarkdownViewer.Regression" />
   </ItemGroup>
 </Project>
