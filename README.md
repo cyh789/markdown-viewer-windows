@@ -1,4 +1,4 @@
-# Markdown Viewer
+# TabMark
 
 Windows x64용 읽기 전용 Markdown 뷰어입니다. 한국어 UI와 WPF 문서 표시를 사용하며 인터넷 연결 없이 실행합니다.
 
